@@ -1,5 +1,11 @@
 # Tetris Terminal
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Linguagem-C-00599C?logo=c&logoColor=white" alt="Linguagem: C">
+  <img src="https://img.shields.io/badge/Compilador-GCC-A42E2B?logo=gnu&logoColor=white" alt="Compilador: GCC">
+  <a href="https://github.com/thiagojosecosta/tetris-terminal/releases"><img src="https://img.shields.io/github/v/release/thiagojosecosta/tetris-terminal?label=Release&color=2EA043&logo=github" alt="Release"></a>
+</p>
+
 Uma recriação do Tetris em C, inspirada na primeira versão do jogo.
 
 <p align="center">
