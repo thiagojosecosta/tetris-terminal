@@ -23,6 +23,10 @@ int show_help = 1;
 int score = 0;
 int lines = 0;
 int best = 0; 
+int start_level = 0;
+int level = 0;
+int piece_points = 19;
+int speed[10] = {50, 45, 40, 35, 30, 25, 20, 15, 10, 6};
 int px = 4;
 int py = 0;
 int ox = 1;
@@ -90,6 +94,7 @@ void new_piece(void)
 
     px = w / 2 - 1;
     py = 0;
+    piece_points = 19;
 }
 
 void prepare_terminal(void)
@@ -194,6 +199,7 @@ void draw_wll(void)
     goto_xy(sx, oy); printf("PONTOS: %d", score);
     goto_xy(sx, oy + 1); printf("LINHAS: %d", lines);
     goto_xy(sx, oy + 2); printf("RECORDE: %d", best);
+    goto_xy(sx, oy + 3); printf("NIVEL: %d", level);
 
     goto_xy(sx, oy + 4); printf("PROXIMA:");
     goto_xy(sx, oy + 5); printf("        ");
@@ -227,6 +233,7 @@ void reset_game(void)
 
     score = 0;
     lines = 0;
+    level = start_level;
     printf("\x1b[2J");
     next_kind = rand() %7;
     new_piece();
@@ -251,12 +258,12 @@ int play(void)
                 if (c == 75 && fits(cur, px - 1, py)) px--;
                 if (c == 77 && fits(cur, px + 1, py)) px++;
                 if (c == 72) rotate();
-                if (c == 80) tick = 20;
+                if (c == 80) tick = speed[level];
             }
             else if (c == ' ')
             {
                 while (fits(cur, px, py + 1)) py++;
-                tick = 20;
+                tick = speed[level];
             }
             else if (c == 'h' || c == 'H')
                 show_help = !show_help;
@@ -264,20 +271,23 @@ int play(void)
             return 1;
         }
 
-        if(tick >=20)
+        if(tick >= speed[level])
         {
             tick = 0;
             if(fits(cur, px, py + 1))
+            {
                 py++;
+                if (piece_points > 0) piece_points--;
+            } 
             else 
             {
                 lock_piece();
+                score += piece_points + 3 * level;
+                if (!show_help) score += 5;
                 int n = clear_lines();
                 lines += n;
-                if (n == 1) score += 100;
-                if (n == 2) score += 300;
-                if (n == 3) score += 500;
-                if (n == 4) score += 800;
+                level = start_level + lines / 10;
+                if (level > 9) level = 9;
                 new_piece();
                 if (!fits(cur, px, py))
                 return 0;
@@ -302,8 +312,26 @@ int ask_restart(void)
     }
 }
 
-int main(void)
+int menu(void)
 {
+  printf("\x1b[2J");
+  goto_xy(ox + 6, oy + 6); printf("T E T R I S");
+  goto_xy(ox + 1, oy + 9); printf("ESCOLHA O NIVEL (0-9)");
+  goto_xy(ox + 8, oy + 11); printf("Q - SAIR");
+
+  while (1)
+  {
+    int c = _getch();
+    if (c >= '0' && c <= '9')
+    {
+      start_level = c - '0';
+      return 1;
+    }
+    if (c == 'q' || c == 'Q') return 0;
+  }
+} 
+
+int main(void) {
     srand(time(NULL));
     prepare_terminal();
     printf("\x1b[32m");      
@@ -312,6 +340,8 @@ int main(void)
     
     while (1)
     {
+        if (!menu());
+        break;
         reset_game();
 
         if(play())
