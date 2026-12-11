@@ -9,8 +9,9 @@
 Uma recriação do Tetris em C, inspirada na primeira versão do jogo.
 
 <p align="center">
-  <img src="assets/menu.png" alt="Menu de nível do tetris-terminal" height="300">
-  <img src="assets/screenshot.png" alt="Partida do tetris-terminal rodando no terminal" height="300">
+  <img src="assets/menu.png" alt="Menu de nível do tetris-terminal" width="480">
+  <br>
+  <img src="assets/screenshot.png" alt="Partida do tetris-terminal rodando no terminal" width="480">
 </p>
 
 O Tetris original foi criado em 1984 por Alexey Pajitnov, no Centro de Computação da Academia de Ciências da União Soviética, num computador chamado Electronika 60. A máquina não tinha nenhuma capacidade gráfica, então o jogo era feito só de texto.
