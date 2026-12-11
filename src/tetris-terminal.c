@@ -1,9 +1,13 @@
+// BIBLIOTECAS
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
 #include <windows.h>
 #include <conio.h>
 #include <string.h>
+
+// VARIAVEIS
 
 #define w 10
 #define h 20
@@ -23,7 +27,7 @@ int next_kind;
 int show_help = 1;
 int score = 0;
 int lines = 0;
-int best = 0; 
+int best = 0;
 int start_level = 0;
 int level = 0;
 int piece_points = 19;
@@ -34,6 +38,49 @@ int ox = 1;
 int oy = 1;
 int scr_cols = 80;
 int scr_rows = 25;
+int combo = 0;
+int combo_timer = 0;
+
+// TERMINAL
+
+void prepare_terminal(void)
+{
+    HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode;
+    GetConsoleMode(console, &mode);
+    SetConsoleMode(console, mode | 0X0004);
+}
+
+void goto_xy(int x, int y)
+{
+    printf("\x1b[%d;%dH", y, x);
+}
+
+void center_well(void)
+{
+    CONSOLE_SCREEN_BUFFER_INFO info;
+    GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &info);
+
+    scr_cols = info.srWindow.Right - info.srWindow.Left + 1;
+    scr_rows = info.srWindow.Bottom - info.srWindow.Top + 1;
+
+    ox = (scr_cols - 71) / 2 + 19;
+    oy = (scr_rows - 24) / 2 + 1;
+
+    if(ox < 19) ox = 19;
+    if(oy < 1) oy = 1;
+
+}
+
+void print_center(int y, const char *text)
+{
+    int x = (scr_cols - (int)strlen(text)) / 2 + 1;
+    if (x < 1) x = 1;
+    goto_xy(x, y);
+    printf("%s", text);
+}
+
+// PECAS E TABULEIRO
 
 int is_piece(int x, int y)
 {
@@ -100,35 +147,6 @@ void new_piece(void)
     piece_points = 19;
 }
 
-void prepare_terminal(void)
-{
-    HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
-    DWORD mode;
-    GetConsoleMode(console, &mode);
-    SetConsoleMode(console, mode | 0X0004);
-}
-
-void goto_xy(int x, int y)
-{
-    printf("\x1b[%d;%dH", y, x);
-}
-
-void center_well(void)
-{
-    CONSOLE_SCREEN_BUFFER_INFO info;
-    GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &info);
-
-    scr_cols = info.srWindow.Right - info.srWindow.Left + 1;
-    scr_rows = info.srWindow.Bottom - info.srWindow.Top + 1;
-
-    ox = (scr_cols - 53) / 2 + 1;
-    oy = (scr_rows - 24) / 2 + 1;
-
-    if(ox < 1) ox = 1;
-    if(oy < 1) oy = 1;
-
-}
-
 void lock_piece(void)
 {
     for (int i = 0; i < 4; i++)
@@ -137,6 +155,32 @@ void lock_piece(void)
         if (y >= 0)
             board[y][px + cur[i][0]] = 1;
     }
+}
+
+int find_full_lines(int rows[4])
+{
+    int n = 0;
+
+    for (int y = 0; y < h; y++)
+    {
+        int full = 1;
+        for (int x = 0; x < w; x++)
+        {
+            if (board[y][x] == 0)
+            {
+                full = 0;
+                break;
+            }
+        }
+
+        if (full && n < 4)
+        {
+            rows[n] = y;
+            n++;
+        }
+    }
+
+    return n;
 }
 
 int clear_lines(void)
@@ -177,6 +221,8 @@ int clear_lines(void)
 
 }
 
+// DESENHO DO JOGO
+
 void draw_wll(void)
 {
     for (int y = 0; y < h; y++)
@@ -187,7 +233,7 @@ void draw_wll(void)
         {
             if (board[y][x] || is_piece(x, y))
                 printf("[]");
-            else 
+            else
                 printf(" .");
         }
 
@@ -196,17 +242,25 @@ void draw_wll(void)
 
     goto_xy(ox, oy +h);
     printf("<!====================!>");
+    goto_xy(ox + 2, oy + h +1);
+    printf("\\/\\/\\/\\/\\/\\/\\/\\/\\/\\/");
 
-    int sx = ox + 28;
+    int lx = ox - 18;
 
-    goto_xy(sx, oy); printf("PONTOS: %d", score);
-    goto_xy(sx, oy + 1); printf("LINHAS: %d", lines);
-    goto_xy(sx, oy + 2); printf("RECORDE: %d", best);
-    goto_xy(sx, oy + 3); printf("NIVEL: %d", level);
+    goto_xy(lx, oy); printf("LINHAS: %d", lines);
+    goto_xy(lx, oy + 1); printf("NIVEL: %d", level);
+    goto_xy(lx, oy + 2); printf("PONTOS: %d", score);
+    goto_xy(lx, oy + 3); printf("RECORDE: %d", best);
 
-    goto_xy(sx, oy + 4); printf("PROXIMA:");
-    goto_xy(sx, oy + 5); printf("        ");
-    goto_xy(sx, oy + 6); printf("        ");
+    goto_xy(lx, oy + 5);
+    if (combo_timer > 0 && combo == 2) printf("DUPLA!  ");
+    else if (combo_timer > 0 && combo == 3) printf("TRIPLA! ");
+    else if (combo_timer > 0 && combo == 4) printf("TETRIS! ");
+    else printf("        ");
+
+    goto_xy(lx, oy + 7); printf("PROXIMA:");
+    goto_xy(lx, oy + 9); printf("        ");
+    goto_xy(lx, oy + 10); printf("        ");
 
     if ( show_help)
     {
@@ -214,19 +268,42 @@ void draw_wll(void)
         {
             int bx = shapes[next_kind][i][0] + 1;
             int by = shapes[next_kind][i][1];
-            goto_xy(sx + bx * 2, oy + 5 + by);
+            goto_xy(lx + bx * 2, oy + 9 + by);
             printf("[]");
         }
-    }  
+    }
 
-    goto_xy(sx, oy + 9); printf("< >  MOVER               ");
-    goto_xy(sx, oy + 10); printf("SETA CIMA GIRA           ");
-    goto_xy(sx, oy + 11); printf("SETA BAIXO ACELERAR      ");
-    goto_xy(sx, oy + 12); printf("ESPACO DERRUBAR          ");
-    goto_xy(sx, oy + 13); printf("Q SAIR                   ");
-    goto_xy(sx, oy + 14); printf("H ESCONDER AJUDA         ");
+    int sx = ox + 28;
+
+    goto_xy(sx, oy); printf("< >  MOVER               ");
+    goto_xy(sx, oy + 1); printf("SETA CIMA GIRA           ");
+    goto_xy(sx, oy + 2); printf("SETA BAIXO ACELERAR      ");
+    goto_xy(sx, oy + 3); printf("ESPACO DERRUBAR          ");
+    goto_xy(sx, oy + 4); printf("P PAUSAR                 ");
+    goto_xy(sx, oy + 5); printf("Q SAIR                   ");
+    goto_xy(sx, oy + 6);
+    if (show_help) printf("H ESCONDER PROXIMA       ");
+    else           printf("H MOSTRAR PROXIMA        ");
 
 }
+
+void flash_lines(int rows[4], int n)
+{
+    for (int k = 0; k < 6; k++)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            goto_xy(ox + 2, oy + rows[i]);
+            if (k % 2 == 0)
+                printf("                    ");
+            else
+                printf("[][][][][][][][][][]");
+        }
+        Sleep(70);
+    }
+}
+
+// PARTIDA
 
 void reset_game(void)
 {
@@ -237,9 +314,37 @@ void reset_game(void)
     score = 0;
     lines = 0;
     level = start_level;
+    combo_timer = 0;
     printf("\x1b[2J");
     next_kind = rand() %7;
     new_piece();
+}
+
+int pause_game(void)
+{
+    goto_xy(ox + 5, oy + h + 2);
+    printf("P - CONTINUAR");
+    goto_xy(ox - 2, oy + h + 3);
+    printf("M - MENU PRINCIPAL Q - SAIR");
+
+    while (1)
+    {
+        int c = _getch();
+        if (c == 0 || c == 224)
+        {
+            _getch();
+            continue;
+        }
+        if (c == 'p' || c == 'P') break;
+        if (c == 'm' || c == 'M') return 1;
+        if (c == 'q' || c == 'Q') return 2;
+    }
+
+    goto_xy(ox + 5, oy + h + 2);
+    printf("             ");
+    goto_xy(ox - 2, oy + h + 3);
+    printf("                           ");
+    return 0;
 }
 
 int play(void)
@@ -251,7 +356,7 @@ int play(void)
     while (1)
     {
         center_well();
-        if (scr_cols != old_cols || scr_rows != old_rows) 
+        if (scr_cols != old_cols || scr_rows != old_rows)
         {
             old_cols = scr_cols;
             old_rows = scr_rows;
@@ -261,6 +366,8 @@ int play(void)
         draw_wll();
         Sleep(10);
         tick++;
+
+        if (combo_timer > 0) combo_timer--;
 
         if (_kbhit())
         {
@@ -280,6 +387,12 @@ int play(void)
             }
             else if (c == 'h' || c == 'H')
                 show_help = !show_help;
+            else if (c == 'p' || c == 'P')
+            {
+                int r = pause_game();
+                if (r == 1) return 2;
+                if (r == 2) return 1;
+            }
             else if (c == 'q' || c == 'Q')
                 return 1;
         }
@@ -291,14 +404,26 @@ int play(void)
             {
                 py++;
                 if (piece_points > 0) piece_points--;
-            } 
-            else 
+            }
+            else
             {
                 lock_piece();
                 score += piece_points + 3 * level;
                 if (!show_help) score += 5;
+                int full[4];
+                int nf = find_full_lines(full);
+                if (nf > 0)
+                {
+                    draw_wll();
+                    flash_lines(full, nf);
+                }
                 int n = clear_lines();
                 lines += n;
+                if (n >= 2)
+                {
+                    combo = n;
+                    combo_timer = 200;
+                }
                 level = start_level + lines / 10;
                 if (level > 9) level = 9;
                 new_piece();
@@ -325,13 +450,7 @@ int ask_restart(void)
     }
 }
 
-void print_center(int y, const char *text)
-{
-    int x = (scr_cols - (int)strlen(text)) / 2 + 1;
-    if (x < 1) x = 1;
-    goto_xy(x, y);
-    printf("%s", text);
-}
+// TELA DE TITULO E MENU
 
 void draw_menu(int sel)
 {
@@ -381,6 +500,7 @@ void draw_title(void)
     if (top < 1) top = 1;
 
     printf("\x1b[2J");
+    print_center(scr_rows, "DESENVOLVIDO POR THIAGO COSTA");
 
     if (scr_cols < 65 || scr_rows < 14)
     {
@@ -490,6 +610,8 @@ int menu(void)
     }
 }
 
+// PROGRAMA PRINCIPAL
+
 int main(void) {
     srand(time(NULL));
     prepare_terminal();
@@ -505,11 +627,16 @@ int main(void) {
             break;
         reset_game();
 
-        if(play())
-            break;
+        int result = play();
 
-        if(score > best)
+        if (score > best)
             best = score;
+
+        if (result == 1)
+            break;
+        if (result == 2)
+            continue;
+
         draw_wll();
 
         if(!ask_restart())

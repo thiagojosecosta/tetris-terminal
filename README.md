@@ -29,8 +29,11 @@ Esta versão usa os seguintes controles:
 | ↓ | Acelerar a queda |
 | Espaço | Derrubar a peça |
 | H | Mostrar ou esconder a próxima peça |
+| P | Pausar (continuar, voltar ao menu ou sair) |
 | R | Jogar de novo |
 | Q | Sair |
+
+Ao abrir, o jogo mostra a tela de título e o menu de nível (0 a 9, escolhido com as setas ou os números, e Enter para jogar). Como no original, as informações da partida e a próxima peça ficam à esquerda do poço e a ajuda fica à direita. Quando duas ou mais linhas são completadas de uma vez, elas piscam e aparece DUPLA, TRIPLA ou TETRIS.
 
 ## Como jogar
 
