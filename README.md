@@ -9,8 +9,6 @@
 Uma recriação do Tetris em C, inspirada na primeira versão do jogo.
 
 <p align="center">
-  <img src="assets/menu.png" alt="Menu de nível do tetris-terminal" width="480">
-  <br>
   <img src="assets/screenshot.png" alt="Partida do tetris-terminal rodando no terminal" width="480">
 </p>
 
