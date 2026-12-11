@@ -3,6 +3,7 @@
 #include <time.h>
 #include <windows.h>
 #include <conio.h>
+#include <string.h>
 
 #define w 10
 #define h 20
@@ -31,6 +32,8 @@ int px = 4;
 int py = 0;
 int ox = 1;
 int oy = 1;
+int scr_cols = 80;
+int scr_rows = 25;
 
 int is_piece(int x, int y)
 {
@@ -115,11 +118,11 @@ void center_well(void)
     CONSOLE_SCREEN_BUFFER_INFO info;
     GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &info);
 
-    int cols = info.srWindow.Right - info.srWindow.Left + 1;
-    int rows = info.srWindow.Bottom - info.srWindow.Top +1;
+    scr_cols = info.srWindow.Right - info.srWindow.Left + 1;
+    scr_rows = info.srWindow.Bottom - info.srWindow.Top + 1;
 
-    ox = (cols - 24) / 2 + 1;
-    oy = (rows - 21) / 2 + 1;
+    ox = (scr_cols - 53) / 2 + 1;
+    oy = (scr_rows - 24) / 2 + 1;
 
     if(ox < 1) ox = 1;
     if(oy < 1) oy = 1;
@@ -132,7 +135,7 @@ void lock_piece(void)
     {
         int y = py + cur[i][1];
         if (y >= 0)
-        board[y][px + cur[i][0]] = 1;
+            board[y][px + cur[i][0]] = 1;
     }
 }
 
@@ -156,11 +159,11 @@ int clear_lines(void)
         if (full)
         {
             for (int yy = y; yy > 0; yy--)
+                for (int x = 0; x < w; x++)
+                    board[yy][x] = board[yy - 1][x];
+
             for (int x = 0; x < w; x++)
-            board[yy][x] = board[yy - 1][x];
-            
-            for (int x = 0; x < w; x++)
-            board[0][x] = 0;
+                board[0][x] = 0;
 
             cleared++;
         }
@@ -183,14 +186,14 @@ void draw_wll(void)
         for (int x = 0; x < w; x++)
         {
             if (board[y][x] || is_piece(x, y))
-            printf("[]");
+                printf("[]");
             else 
-            printf(" .");
+                printf(" .");
         }
 
         printf("!>");
     }
-    
+
     goto_xy(ox, oy +h);
     printf("<!====================!>");
 
@@ -216,20 +219,20 @@ void draw_wll(void)
         }
     }  
 
-    goto_xy(sx, oy + 9); printf("<- -> MOVER               ");
+    goto_xy(sx, oy + 9); printf("< >  MOVER               ");
     goto_xy(sx, oy + 10); printf("SETA CIMA GIRA           ");
     goto_xy(sx, oy + 11); printf("SETA BAIXO ACELERAR      ");
     goto_xy(sx, oy + 12); printf("ESPACO DERRUBAR          ");
     goto_xy(sx, oy + 13); printf("Q SAIR                   ");
     goto_xy(sx, oy + 14); printf("H ESCONDER AJUDA         ");
-    
+
 }
 
 void reset_game(void)
 {
     for(int y = 0; y < h; y++)
-    for (int x = 0; x < w; x++)
-    board[y][x] = 0;
+        for (int x = 0; x < w; x++)
+            board[y][x] = 0;
 
     score = 0;
     lines = 0;
@@ -242,9 +245,19 @@ void reset_game(void)
 int play(void)
 {
     int tick = 0;
-    
+    int old_cols = scr_cols;
+    int old_rows = scr_rows;
+
     while (1)
     {
+        center_well();
+        if (scr_cols != old_cols || scr_rows != old_rows) 
+        {
+            old_cols = scr_cols;
+            old_rows = scr_rows;
+            printf("\x1b[2J");
+        }
+
         draw_wll();
         Sleep(10);
         tick++;
@@ -268,7 +281,7 @@ int play(void)
             else if (c == 'h' || c == 'H')
                 show_help = !show_help;
             else if (c == 'q' || c == 'Q')
-            return 1;
+                return 1;
         }
 
         if(tick >= speed[level])
@@ -290,7 +303,7 @@ int play(void)
                 if (level > 9) level = 9;
                 new_piece();
                 if (!fits(cur, px, py))
-                return 0;
+                    return 0;
 
             }
         }
@@ -312,51 +325,200 @@ int ask_restart(void)
     }
 }
 
+void print_center(int y, const char *text)
+{
+    int x = (scr_cols - (int)strlen(text)) / 2 + 1;
+    if (x < 1) x = 1;
+    goto_xy(x, y);
+    printf("%s", text);
+}
+
+void draw_menu(int sel)
+{
+    char bar[40];
+    int top = (scr_rows - 12) / 2 + 1;
+    if (top < 1) top = 1;
+
+    printf("\x1b[2J");
+    print_center(top,      "+---------------------+");
+    print_center(top + 1,  "|    T E T R I S      |");
+    print_center(top + 2,  "+---------------------+");
+    print_center(top + 4,  "ESCOLHA O NIVEL");
+
+    int x = (scr_cols - 30) / 2 + 1;
+    if (x < 1) x = 1;
+    goto_xy(x, top + 6);
+    for (int i = 0; i < 10; i++)
+    {
+        if (i == sel)
+            printf("\x1b[7m %d \x1b[27m", i);
+        else
+            printf(" %d ", i);
+    }
+
+    sprintf(bar, "VELOCIDADE [%.*s%.*s]", sel + 1, "##########", 9 - sel, "..........");
+    print_center(top + 8, bar);
+
+    print_center(top + 10, "< >  ESCOLHER      ENTER  JOGAR");
+    print_center(top + 11, "0-9  ATALHO        Q  SAIR     ");
+
+}
+
+char *logo[9] = {
+    "#########   #########   #########   ########    ###    ########",
+    "#########   #########   #########   #########   ###   #########",
+    "   ###      ###            ###      ###   ###   ###   ###      ",
+    "   ###      ###            ###      ###   ###   ###   ###      ",
+    "   ###      #######        ###      ########    ###   ######## ",
+    "   ###      ###            ###      ######      ###         ###",
+    "   ###      ###            ###      ###  ###    ###         ###",
+    "   ###      #########      ###      ###   ###   ###   #########",
+    "   ###      #########      ###      ###   ###   ###   ######## "};
+
+void draw_title(void)
+{
+    int top = (scr_rows - 13) / 2 + 1;
+    if (top < 1) top = 1;
+
+    printf("\x1b[2J");
+
+    if (scr_cols < 65 || scr_rows < 14)
+    {
+        print_center(top + 4, "T E T R I S");
+        return;
+    }
+
+    int x = (scr_cols - 63) / 2 + 1;
+    for (int y = 0; y < 9; y++)
+    {
+        goto_xy(x, top + y);
+        for (int i = 0; logo[y][i]; i++)
+        {
+            if (logo[y][i] == '#')
+                putchar(y < 2 ? '!' : 'H');
+            else
+                putchar(' ');
+        }
+    }
+}
+
+void title_screen(void)
+{
+    char *msg   = "A P E R T E   E N T E R";
+    char *blank = "                       ";
+    int old_cols = 0;
+    int old_rows = 0;
+    int tick = 0;
+
+    while (1)
+    {
+        if (_kbhit())
+        {
+            int c = _getch();
+            if (c == 0 || c == 224) _getch();
+            else if (c == '\r') return;
+        }
+
+        center_well();
+        if (scr_cols != old_cols || scr_rows != old_rows)
+        {
+            old_cols = scr_cols;
+            old_rows = scr_rows;
+            draw_title();
+            tick = 0;
+        }
+
+        int y = (scr_rows - 13) / 2 + 1 + 12;
+        if (y < 13) y = 13;
+        if (tick % 40 == 0) print_center(y, msg);
+        if (tick % 40 == 25) print_center(y, blank);
+
+        Sleep(20);
+        tick++;
+    }
+
+}
+
 int menu(void)
 {
-  printf("\x1b[2J");
-  goto_xy(ox + 6, oy + 6); printf("T E T R I S");
-  goto_xy(ox + 1, oy + 9); printf("ESCOLHA O NIVEL (0-9)");
-  goto_xy(ox + 8, oy + 11); printf("Q - SAIR");
+    int sel = start_level;
+    int old_cols = 0;
+    int old_rows = 0;
+    int redraw = 1;
 
-  while (1)
-  {
-    int c = _getch();
-    if (c >= '0' && c <= '9')
+    while (1)
     {
-      start_level = c - '0';
-      return 1;
+        center_well();
+        if (scr_cols != old_cols || scr_rows != old_rows)
+        {
+            old_cols = scr_cols;
+            old_rows = scr_rows;
+            redraw = 1;
+        }
+
+        if (redraw)
+        {
+            draw_menu(sel);
+            redraw = 0;
+        }
+
+        if (!_kbhit())
+        {
+            Sleep(30);
+            continue;
+        }
+
+        int c = _getch();
+        if (c == 0 || c == 224)
+        {
+            c = _getch();
+            if ((c == 75 || c == 80) && sel > 0) { sel--; redraw = 1; }
+            if ((c == 77 || c == 72) && sel < 9) { sel++; redraw = 1; }
+        }
+        else if (c >= '0' && c <= '9')
+        {
+            sel = c - '0';
+            redraw = 1;
+        }
+        else if (c == '\r' || c == ' ')
+        {
+            start_level = sel;
+            return 1;
+        }
+        else if (c == 'q' || c == 'Q')
+            return 0;
     }
-    if (c == 'q' || c == 'Q') return 0;
-  }
-} 
+}
 
 int main(void) {
     srand(time(NULL));
     prepare_terminal();
-    printf("\x1b[32m");      
-    printf("\x1b[?25l");         
-    center_well();           
-    
+    printf("\x1b[?1049h");
+    printf("\x1b[32m");
+    printf("\x1b[?25l");
+    center_well();
+    title_screen();
+
     while (1)
     {
-        if (!menu());
-        break;
+        if (!menu())
+            break;
         reset_game();
 
         if(play())
-        break;
+            break;
 
         if(score > best)
-        best = score;
+            best = score;
         draw_wll();
 
         if(!ask_restart())
-        break;
+            break;
     }
-    
+
     printf("\x1b[0m");
-    printf("\x1b[2J\x1b[H");     
-    printf("\x1b[?25h\n");
+    printf("\x1b[2J\x1b[H");
+    printf("\x1b[?25h");
+    printf("\x1b[?1049l");
     return 0;
 }
